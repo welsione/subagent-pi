@@ -354,6 +354,11 @@ export class SessionManager {
     }));
   }
 
+  /** 池内 + 临时会话的 PiSession 对象，供任务快照等内部视图使用。 */
+  allSessions() {
+    return [...this.pool.values(), ...this.ephemeral];
+  }
+
   async closeAll({ graceMs = 2000 } = {}) {
     const all = [...this.pool.values(), ...this.ephemeral];
     this.pool.clear();

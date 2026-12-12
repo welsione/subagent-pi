@@ -69,6 +69,7 @@ cd subagent-pi
 | `pi_delegate` | 委托任务。必填 `task`；可选 `cwd`、`model`、`thinking`、`session`、`approve`、`timeout_s`、`output_mode`、`tools`、`ui_policy` |
 | `pi_continue` | 续接该目录最近的 pi 会话（`-c`） |
 | `pi_status` | 查会话状态：模型、是否运行中、当前/排队 run、消息数、token/上下文、空闲时长；`verbose=true` 输出诊断（pi 版本、artifact 策略、日志级别、`_meta` 键） |
+| `pi_tasks` | 列出**本进程内**所有 pi 会话的任务快照：运行中的 run、排队 run、空闲会话、PID、模型、tokens/上下文；`format="json"` 返回结构化数据。用于快速盘点“现在有哪些任务在跑”；跨 ZCode 会话需独立监控面板 |
 | `pi_abort` | 中止任务。传 `run_id` 只作用于该 run：排队中的直接取消（不动正在跑的任务），运行中的才 abort；不传则中止当前 active run（10s 未停则 SIGKILL 进程组） |
 | `pi_steer` | 运行中插话纠偏（当前工具调用结束后、下次模型调用前送达）。传 `run_id` 只作用于指定运行中 run；排队中/已结束的 run 会报错 |
 | `pi_read_artifact` | 分页读取 artifact（只允许 artifacts 目录）；`list=true` 按时间倒序列出已有 artifact |
@@ -172,7 +173,7 @@ ZCode 没有“路由层”，委托是主模型的判断，不是确定性调�
 
 ```bash
 cd plugins/pi-bridge
-npm run test:unit   # 107 个用例，fake-pi 夹具，不依赖模型
+npm run test:unit   # 109 个用例，fake-pi 夹具，不依赖模型
 npm run test:e2e    # 真实 pi + 本地 qwen4（PI_BRIDGE_E2E=1）
 ```
 

@@ -14,6 +14,7 @@ The `pi-bridge` MCP server runs the local pi coding agent as a long-lived RPC se
 | `pi_delegate` | Delegate a task. Required: `task`. Optional: `cwd`, `model`, `thinking`, `session`, `approve`, `timeout_s`, `output_mode`, `tools`, `ui_policy`. |
 | `pi_continue` | Follow-up on the most recent pi session in that directory (`-c`). |
 | `pi_status` | Check the live session: model, streaming?, active/queued `run:` ids, message count, tokens/context, idle time. `verbose: true` adds version/paths/log level/`_meta` keys. |
+| `pi_tasks` | Snapshot every pi session in this process: active/queued runs, PID, model, tokens/context. `format: "json"` for structured output. |
 | `pi_abort` | Stop a task. Pass `run_id` to target exactly one run: queued runs are cancelled without touching the active one; running runs get abort (then SIGKILL after 10s). Omit it to stop the active run. |
 | `pi_steer` | Inject a correction while pi is running. Delivered after the current tool calls, before the next model call. Pass `run_id` to target a specific *running* run; queued/finished runs are rejected. |
 | `pi_read_artifact` | Page through a full output file produced by `artifact` / `summary` mode. `list: true` lists existing artifacts newest-first. |

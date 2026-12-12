@@ -21,11 +21,11 @@ test('initialize / tools/list：暴露 v2 六个工具', async () => {
   try {
     const init = await client.initialize();
     assert.equal(init.serverInfo.name, 'pi-bridge');
-    assert.equal(init.serverInfo.version, '0.4.1');
+    assert.equal(init.serverInfo.version, '0.5.0');
     const list = await client.request('tools/list');
     assert.deepEqual(
       list.tools.map((t) => t.name).sort(),
-      ['pi_abort', 'pi_continue', 'pi_delegate', 'pi_read_artifact', 'pi_status', 'pi_steer'],
+      ['pi_abort', 'pi_continue', 'pi_delegate', 'pi_read_artifact', 'pi_status', 'pi_steer', 'pi_tasks'],
     );
   } finally {
     await client.stop();
@@ -304,6 +304,62 @@ test('pi_status verbose：输出诊断信息（版本 / 路径 / 日志级别 / 
     assert.match(text, /artifacts: .*keep 50/);
     assert.match(text, /log-level: info/);
     assert.match(text, /meta: session_id,workspace_path/);
+  } finally {
+    await client.stop();
+    cleanup();
+  }
+});
+
+test('pi_tasks：列出运行中/排队任务，JSON 可解析，并能按 run 清理', async () => {
+  const { client, cleanup } = makeClient({ FAKE_PI_FLAVOR: 'slow', FAKE_PI_SLOW_MS: '2000' });
+  try {
+    await client.initialize();
+    const first = startToolCall(client, 'pi_delegate', { task: '第一个任务' }, META);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    const second = startToolCall(client, 'pi_delegate', { task: '排队的任务' }, META);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+
+    const text = await client.tool('pi_tasks', {}, META);
+    const body = text.content[0].text;
+    assert.match(body, /^\[pi-tasks] sessions=1 running=1 queued=1/m);
+    assert.match(body, /第一个任务/);
+    assert.match(body, /排队的任务/);
+
+    const json = await client.tool('pi_tasks', { format: 'json' }, META);
+    const data = JSON.parse(json.content[0].text);
+    assert.equal(data.counts.running, 1);
+    assert.equal(data.counts.queued, 1);
+    assert.equal(data.sessions.length, 1);
+    const activeId = data.sessions[0].active.runId;
+    const queuedId = data.sessions[0].queued[0].runId;
+    assert.ok(activeId && queuedId);
+
+    const cancelQueued = await client.tool('pi_abort', { run_id: queuedId }, META);
+    assert.match(cancelQueued.content[0].text, /已取消排队/);
+    await client.tool('pi_abort', { run_id: activeId }, META);
+    await first.promise;
+    const secondResult = await second.promise;
+    assert.match(secondResult.content[0].text, /任务开始前被取消/);
+  } finally {
+    await client.stop();
+    cleanup();
+  }
+});
+
+test('pi_tasks：include_idle=false 与 cwd 过滤', async () => {
+  const { client, cleanup } = makeClient();
+  try {
+    await client.initialize();
+    await client.tool('pi_delegate', { task: '留下一个空闲会话' }, META);
+
+    const idleHidden = await client.tool('pi_tasks', { include_idle: false }, META);
+    assert.match(idleHidden.content[0].text, /^\[pi-tasks] sessions=0/m);
+
+    const all = await client.tool('pi_tasks', {}, META);
+    assert.match(all.content[0].text, /^\[pi-tasks] sessions=1/m);
+
+    const filtered = await client.tool('pi_tasks', { cwd: '/private/tmp' }, META);
+    assert.match(filtered.content[0].text, /^\[pi-tasks] sessions=0/m);
   } finally {
     await client.stop();
     cleanup();

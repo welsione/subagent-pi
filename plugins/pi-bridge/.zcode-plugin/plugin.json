@@ -1,6 +1,6 @@
 {
   "name": "pi-bridge",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "把本地 pi 编码 agent 接成 ZCode 的子智能体：长驻 RPC 会话（流式进度、run 级取消/插话、状态诊断、会话续接）、pi -p 降级、三档输出隔离，外加 /pi 命令与委托指引。",
   "author": {
     "name": "welsione"

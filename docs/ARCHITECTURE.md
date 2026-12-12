@@ -231,6 +231,7 @@
 | `pi_delegate` | `task`、`cwd`、`model`、`thinking`、`session`、`approve`、`timeout_s`、`output_mode`、`tools`、`ui_policy` | 最终输出 / artifact 指针 / 摘要 + 统计 + run id |
 | `pi_continue` | 同上（session 固定 continue） | 同上 |
 | `pi_status` | `cwd`、`session`、`verbose` | `get_state` + `get_session_stats`；verbose 附带版本/路径/日志级别/`_meta` 键 |
+| `pi_tasks` | `cwd`、`include_idle`、`format` | 本进程内全部会话的任务快照（active/queued/空闲、PID、模型、tokens） |
 | `pi_abort` | `cwd`、`session`、`run_id`（可选） | 中止结果；带 `run_id` 时排队中的 run 只标记取消，不会误伤正在跑的任务 |
 | `pi_steer` | `task`、`cwd`、`session`、`run_id`（可选） | 运行中插话；带 run_id 时必须是运行中的 run |
 | `pi_read_artifact` | `path`、`offset`、`limit`、`list` | 分页内容；`list=true` 时列出目录 |
@@ -306,11 +307,11 @@ pi-bridge → ZCode: 取消确认（或 10s 后 SIGKILL）
 | `test/delegate.test.mjs` | tracker（独立模块）、模型解析、一次性参数、降级执行、超时、artifact | 11/11 |
 | `test/summarizer.test.mjs` | 模型别名解析、缓存/回退、空正文、配置 | 5/5 |
 | `test/pi-version.test.mjs` | 版本解析、真实可执行探测、基线告警 | 3/3 |
-| `test/server.test.mjs` | MCP 协议、六个工具、亲和/嵌套 meta、run 级 abort/steer、排队、ui_policy、默认工具、progress 兜底、超时、摘要回退、verbose、artifact 列表、保留策略、降级 | 28/28 |
+| `test/server.test.mjs` | MCP 协议、七个工具、pi_tasks、亲和/嵌套 meta、run 级 abort/steer、排队、ui_policy、默认工具、progress 兜底、超时、摘要回退、verbose、artifact 列表、保留策略、降级 | 30/30 |
 | `test/hooks.test.mjs` | 委托提示注入/静默、大任务轻量建议、三层开关、Stop block/放行/防循环、按仓库计数、cwd 兼容、hook trace | 18/18 |
 | `test/e2e.test.mjs`（opt-in） | 真实 pi：委托、续接、abort+status、服务重启后续接、artifact、一次性 | 6/6 |
 
-合计：单元 107 个用例 + e2e 6 个用例，全部通过。
+合计：单元 109 个用例 + e2e 6 个用例，全部通过。
 
 
 ---

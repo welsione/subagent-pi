@@ -39,13 +39,15 @@ import {
   listArtifacts,
   normalizeOutputMode,
   readArtifact,
-} from './lib/output.mjs';import { summarizerConfigFromEnv, summarizeText } from './lib/summarizer.mjs';
+} from './lib/output.mjs';
+import { summarizerConfigFromEnv, summarizeText } from './lib/summarizer.mjs';
 import { delegate, resolveCwd } from './lib/delegate.mjs';
+import { formatStats } from './lib/format.mjs';
 import { createLogger } from './lib/logger.mjs';
 import { detectPiVersion, versionWarning } from './lib/pi-version.mjs';
 
 export const SERVER_NAME = 'pi-bridge';
-export const SERVER_VERSION = '0.4.1';
+export const SERVER_VERSION = '0.5.0';
 const SUPPORTED_PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const DEFAULT_PROTOCOL = SUPPORTED_PROTOCOLS[0];
 const PATH_ENV = '/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin';
@@ -257,6 +259,29 @@ const TOOLS = [
         verbose: {
           type: 'boolean',
           description: '可选，输出诊断信息，用于装好插件后核对版本、路径与 _meta 透传。',
+        },
+      },
+    },
+  },
+  {
+    name: 'pi_tasks',
+    description:
+      '列出当前 pi-bridge 进程内的任务快照：运行中的 run、排队中的 run、空闲会话、PID、模型、tokens/上下文。用于快速盘点“现在有哪些 pi 任务在跑”。注意 MCP server 每 ZCode 会话一个进程，所以只覆盖本会话；跨会话监控需要独立面板。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        cwd: {
+          type: 'string',
+          description: '可选，只看该工作目录下的会话。',
+        },
+        include_idle: {
+          type: 'boolean',
+          description: '是否包含空闲会话，默认 true；false 时只列有运行/排队任务的会话。',
+        },
+        format: {
+          type: 'string',
+          enum: ['text', 'json'],
+          description: '默认 text（人读表格）；json 返回结构化快照，便于程序消费。',
         },
       },
     },
@@ -476,6 +501,120 @@ export function createServer({ env = process.env } = {}) {
     };
   }
 
+  /**
+   * 任务快照：本进程内所有 pi 会话 + 运行/排队的 run。
+   * 只做只读查询（get_state / get_session_stats），单条 1.5s 超时，失败不影响整体。
+   */
+  async function tasksTool(args) {
+    let cwdFilter = null;
+    if (args.cwd) {
+      const resolved = resolveCwd(args.cwd, {}, config.env);
+      if (resolved.error) throw new Error(resolved.error);
+      cwdFilter = resolved.cwd;
+    }
+
+    const all = sessions.allSessions().filter((session) => !cwdFilter || session.cwd === cwdFilter);
+    const visible = args.include_idle === false
+      ? all.filter((session) => session.busy || session.activeRun || session.queuedRuns().length > 0)
+      : all;
+
+    const entries = await Promise.all(
+      visible.map(async (session) => {
+        let state = null;
+        let stats = null;
+        if (session.alive) {
+          const [stateRes, statsRes] = await Promise.allSettled([
+            session.rpc.request('get_state', {}, { timeoutMs: 1500 }),
+            session.rpc.request('get_session_stats', {}, { timeoutMs: 1500 }),
+          ]);
+          if (stateRes.status === 'fulfilled') state = stateRes.value.data;
+          if (statsRes.status === 'fulfilled') stats = statsRes.value.data;
+        }
+        const active = session.activeRun;
+        const queued = session.queuedRuns();
+        return {
+          key: session.key,
+          cwd: session.cwd,
+          piSessionId: session.piSessionId,
+          pid: session.rpc.pid,
+          alive: session.alive,
+          busy: session.busy,
+          idleMs: Date.now() - session.lastUsedAt,
+          active: active
+            ? {
+                runId: active.runId,
+                taskPreview: active.taskPreview || '',
+                startedAt: active.startedAt,
+                elapsedMs: Date.now() - active.startedAt,
+              }
+            : null,
+          queued: queued.map((run) => ({
+            runId: run.runId,
+            taskPreview: run.taskPreview || '',
+            startedAt: run.startedAt,
+            waitingMs: Date.now() - run.startedAt,
+          })),
+          model: state?.model?.id || null,
+          thinking: state?.thinkingLevel || null,
+          streaming: state?.isStreaming ?? null,
+          messageCount: state?.messageCount ?? null,
+          tokens: stats?.tokens || null,
+          contextUsage: stats?.contextUsage || null,
+        };
+      }),
+    );
+
+    entries.sort((a, b) => {
+      const rank = (entry) => (entry.active ? 0 : entry.queued.length > 0 ? 1 : 2);
+      return rank(a) - rank(b) || a.cwd.localeCompare(b.cwd);
+    });
+
+    const counts = {
+      sessions: entries.length,
+      running: entries.filter((entry) => entry.active).length,
+      queued: entries.reduce((sum, entry) => sum + entry.queued.length, 0),
+      ephemeral: entries.filter((entry) => !entry.piSessionId).length,
+      pool: `${sessions.size}/${config.maxSessions}`,
+    };
+
+    if (args.format === 'json') {
+      return { ok: true, text: JSON.stringify({ counts, sessions: entries }, null, 2) };
+    }
+
+    if (entries.length === 0) {
+      return {
+        ok: true,
+        text: `[pi-tasks] sessions=0 running=0 queued=0 pool=${counts.pool}\nnote: 没有可见的 pi 会话${cwdFilter ? `（cwd: ${cwdFilter}）` : ''}。`,
+      };
+    }
+
+    const lines = [
+      `[pi-tasks] sessions=${counts.sessions} running=${counts.running} queued=${counts.queued}` +
+        `${counts.ephemeral ? ` ephemeral=${counts.ephemeral}` : ''} pool=${counts.pool}`,
+    ];
+    for (const entry of entries) {
+      const name = entry.piSessionId || '(ephemeral)';
+      lines.push(
+        `${entry.active ? '●' : entry.queued.length ? '◐' : '○'} ${name}  cwd=${entry.cwd}  pid=${
+          entry.pid ?? '—'
+        }  model=${entry.model || '—'}  streaming=${entry.streaming === null ? '—' : entry.streaming}  idle=${Math.round(
+          entry.idleMs / 1000,
+        )}s`,
+      );
+      if (entry.active) {
+        lines.push(
+          `  run ${entry.active.runId}  ${(entry.active.elapsedMs / 1000).toFixed(1)}s  「${entry.active.taskPreview}」`,
+        );
+      }
+      for (const run of entry.queued) {
+        lines.push(`  queued ${run.runId}  ${Math.round(run.waitingMs / 1000)}s  「${run.taskPreview}」`);
+      }
+      const statsLine = formatStats({ tokens: entry.tokens, contextUsage: entry.contextUsage });
+      if (statsLine) lines.push(`  tokens: ${statsLine}`);
+    }
+    return { ok: true, text: lines.join('\n') };
+  }
+
   async function abortTool(args, meta) {
     const { cwd, error } = resolveCwd(args.cwd, meta, config.env);
     if (error) throw new Error(error);
@@ -588,6 +727,8 @@ export function createServer({ env = process.env } = {}) {
         return delegateTool(args, meta, requestId, 'continue');
       case 'pi_status':
         return statusTool(args, meta);
+      case 'pi_tasks':
+        return tasksTool(args);
       case 'pi_abort':
         return abortTool(args, meta);
       case 'pi_steer':
