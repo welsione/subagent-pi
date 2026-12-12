@@ -358,7 +358,8 @@ test('pi_tasks：include_idle=false 与 cwd 过滤', async () => {
     const all = await client.tool('pi_tasks', {}, META);
     assert.match(all.content[0].text, /^\[pi-tasks] sessions=1/m);
 
-    const filtered = await client.tool('pi_tasks', { cwd: '/private/tmp' }, META);
+    // 用一个确定存在、且与 /tmp 不同的目录（跨平台）
+    const filtered = await client.tool('pi_tasks', { cwd: '/' }, META);
     assert.match(filtered.content[0].text, /^\[pi-tasks] sessions=0/m);
   } finally {
     await client.stop();
