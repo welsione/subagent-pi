@@ -1,0 +1,21 @@
+{
+  "name": "pi-bridge",
+  "version": "0.4.1",
+  "private": true,
+  "type": "module",
+  "description": "ZCode MCP bridge to the local pi coding agent (RPC long-lived sessions + pi -p fallback)",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "test:unit": "node --test test/protocol.test.mjs test/rpc-client.test.mjs test/sessions.test.mjs test/output.test.mjs test/delegate.test.mjs test/summarizer.test.mjs test/pi-version.test.mjs test/server.test.mjs test/hooks.test.mjs",
+    "test:e2e": "PI_BRIDGE_E2E=1 node --test test/e2e.test.mjs"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/welsione/subagent-pi.git",
+    "directory": "plugins/pi-bridge"
+  }
+}

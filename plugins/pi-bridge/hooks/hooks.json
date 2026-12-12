@@ -1,0 +1,38 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "process",
+            "command": "/bin/sh",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.sh",
+              "user-prompt-submit.mjs",
+              "${user_config.delegation_hint}"
+            ],
+            "timeoutMs": 3000,
+            "onError": "allow"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "process",
+            "command": "/bin/sh",
+            "args": [
+              "${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.sh",
+              "stop-review.mjs",
+              "${user_config.stop_review}"
+            ],
+            "timeoutMs": 100000,
+            "onError": "allow"
+          }
+        ]
+      }
+    ]
+  }
+}

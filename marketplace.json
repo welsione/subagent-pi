@@ -1,0 +1,19 @@
+{
+  "name": "subagent-pi",
+  "plugins": [
+    {
+      "name": "pi-bridge",
+      "source": "./plugins/pi-bridge",
+      "version": "0.4.1",
+      "description": "Delegate coding tasks to the local pi agent CLI from ZCode: long-lived RPC sessions with streaming progress, cancel, status and session affinity, plus a /pi command and delegation guidance.",
+      "displayName": "Pi Bridge",
+      "displayName_i18n": {
+        "zh-CN": "Pi 子智能体桥"
+      },
+      "description_i18n": {
+        "zh-CN": "把本地 pi 编码 agent 接入 ZCode：长驻 RPC 会话（流式进度 / 取消 / 状态 / 会话续接）、pi_delegate / pi_continue / pi_status / pi_abort / pi_steer / pi_read_artifact 六个工具、/pi 命令与委托指引。"
+      },
+      "category": "developer-tools"
+    }
+  ]
+}

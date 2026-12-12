@@ -1,0 +1,97 @@
+{
+  "name": "pi-bridge",
+  "version": "0.4.1",
+  "description": "把本地 pi 编码 agent 接成 ZCode 的子智能体：长驻 RPC 会话（流式进度、run 级取消/插话、状态诊断、会话续接）、pi -p 降级、三档输出隔离，外加 /pi 命令与委托指引。",
+  "author": {
+    "name": "welsione"
+  },
+  "hooks": "./hooks/hooks.json",
+  "mcpServers": {
+    "pi": {
+      "type": "stdio",
+      "command": "${user_config.node_bin}",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/server.mjs"
+      ],
+      "env": {
+        "DO_NOT_TRACK": "1",
+        "PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+        "PI_BIN": "${user_config.pi_bin}",
+        "PI_BRIDGE_DEFAULT_MODEL": "${user_config.default_model}",
+        "PI_BRIDGE_DEFAULT_OUTPUT_MODE": "${user_config.output_mode}",
+        "PI_BRIDGE_DEFAULT_TOOLS": "${user_config.default_tools}",
+        "PI_BRIDGE_RPC": "${user_config.rpc}",
+        "PI_BRIDGE_MAX_SESSIONS": "${user_config.max_sessions}",
+        "PI_BRIDGE_IDLE_MINUTES": "${user_config.idle_minutes}",
+        "PI_BRIDGE_LOG_LEVEL": "${user_config.log_level}",
+        "PI_BRIDGE_PLUGIN_DATA": "${ZCODE_PLUGIN_DATA}"
+      },
+      "timeoutMs": 900000
+    }
+  },
+  "skills": "./skills",
+  "commands": "./commands",
+  "userConfig": {
+    "node_bin": {
+      "type": "string",
+      "default": "/opt/homebrew/bin/node",
+      "description": "运行 MCP server 的 node 路径（Homebrew 默认 /opt/homebrew/bin/node）。"
+    },
+    "pi_bin": {
+      "type": "string",
+      "default": "/opt/homebrew/bin/pi",
+      "description": "pi 可执行文件路径（Homebrew 默认 /opt/homebrew/bin/pi）。"
+    },
+    "default_model": {
+      "type": "string",
+      "default": "",
+      "description": "默认模型，如 splash/qwen4；留空则用 pi 自己的默认模型。"
+    },
+    "output_mode": {
+      "type": "string",
+      "default": "full",
+      "description": "默认输出隔离档位：full / artifact / summary。"
+    },
+    "default_tools": {
+      "type": "string",
+      "default": "",
+      "description": "pi 默认工具白名单（--tools），如 read,bash,edit,write；留空 = 不限制。"
+    },
+    "rpc": {
+      "type": "boolean",
+      "default": true,
+      "description": "启用长驻 RPC 模式（流式进度、取消、状态、会话续接）；false 时退回 pi -p 一次性模式。"
+    },
+    "max_sessions": {
+      "type": "string",
+      "default": "4",
+      "description": "最长驻 pi 进程数；超出时先淘汰空闲会话，全部在跑则排队等待。"
+    },
+    "idle_minutes": {
+      "type": "string",
+      "default": "30",
+      "description": "长驻会话空闲多少分钟后回收。"
+    },
+    "log_level": {
+      "type": "string",
+      "default": "info",
+      "description": "MCP server 日志级别：debug / info / warn / error（只写 stderr）。"
+    },
+    "delegation_hint": {
+      "type": "boolean",
+      "default": true,
+      "description": "用户说“让 pi 做”时，自动注入一段委托指引（UserPromptSubmit hook）。"
+    },
+    "task_suggestion": {
+      "type": "boolean",
+      "default": true,
+      "description": "用户没提 pi、但任务形态明显偏大时，补一句“可考虑 pi_delegate”的轻量建议（UserPromptSubmit hook）。"
+    },
+    "stop_review": {
+      "type": "boolean",
+      "default": false,
+      "description": "回合结束时用 pi 审查未提交的 git 改动（Stop hook，默认关闭，会增加每轮延迟）。"
+    }
+  },
+  "license": "MIT"
+}
